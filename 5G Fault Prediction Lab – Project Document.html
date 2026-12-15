@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>5G Fault Prediction Lab – Project Document</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f8fb;--card:#fff;--ink:#152238;--mute:#5d6b82;--line:#e2e8f0;--brand:#245ca8;--navy:#10213c;--soft:#e8f0fc;--red:#c93d2e;--amb:#c98a0a;--grn:#28774f;--box:#eef3fa}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1524;--card:#141f33;--ink:#e6edf7;--mute:#9aa9c0;--line:#25324a;--brand:#7fb0ff;--navy:#0a1322;--soft:#1b2c4a;--red:#ff7a6b;--amb:#f0b545;--grn:#5cc596;--box:#182640}}
+:root[data-theme="dark"]{--bg:#0d1524;--card:#141f33;--ink:#e6edf7;--mute:#9aa9c0;--line:#25324a;--brand:#7fb0ff;--navy:#0a1322;--soft:#1b2c4a;--red:#ff7a6b;--amb:#f0b545;--grn:#5cc596;--box:#182640}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.hero{background:var(--navy);color:#fff;padding:56px 20px 48px}
+.wrap{max-width:900px;margin:0 auto;padding:0 20px}
+.hero .wrap{padding:0}
+.tag{display:inline-block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:99px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:16px 0 10px}
+.hero p{color:#c5d3ea;max-width:640px;margin:0}
+h2{font-size:24px;margin:44px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+h3{font-size:17px;margin:22px 0 6px}
+section p,li{color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.stat b{display:block;font-size:26px;color:var(--brand)}
+.stat span{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--box);font-weight:600}
+code{background:var(--box);padding:1px 6px;border-radius:5px;font-size:13px}
+pre{background:var(--navy);color:#dbe7fb;padding:14px 16px;border-radius:10px;overflow-x:auto;font-size:13px;line-height:1.5}
+figure{margin:16px 0}
+figure svg{width:100%;height:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+figcaption{font-size:13px;color:var(--mute);text-align:center;margin-top:6px}
+.t{fill:var(--ink);font:13px system-ui,sans-serif}.tm{fill:var(--mute);font:11px system-ui,sans-serif}
+.bx{fill:var(--box);stroke:var(--brand);stroke-width:1.5}.ln{stroke:var(--mute);stroke-width:1.5;fill:none}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
+footer{text-align:center;color:var(--mute);font-size:13px;padding:36px 20px}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+<span class="tag">Project Document</span>
+<h1>5G Fault Prediction Lab</h1>
+<p>A proactive network-reliability platform that predicts radio-cell faults before they become outages, using Prometheus metrics, ELK logs, a scikit-learn model and ONAP-compatible FM/PM adapters.</p>
+</div></header>
+
+<main class="wrap">
+
+<section>
+<h2>Abstract</h2>
+<div class="card" style="border-left:4px solid var(--brand)">
+<p style="margin:0 0 10px">Modern 5G radio access networks generate thousands of performance signals every minute, yet most fault handling remains reactive: operators are alerted only after a cell has already degraded. This project presents the <strong>5G Fault Prediction Lab</strong>, a proactive fault-management platform that predicts radio-cell faults before they escalate into service outages.</p>
+<p style="margin:0 0 10px">The system collects performance metrics through Prometheus and logs through the ELK stack, and derives four key features per cell: PRB utilisation, RAN latency, packet-loss ratio and equipment temperature. A scikit-learn Gradient Boosting classifier, served through a FastAPI service, converts these features into a fault probability and a 0–100 risk score, which is mapped to four levels: stable, watch, high and critical.</p>
+<p style="margin:0 0 10px">Predictions are shown on a React and tRPC operations dashboard and published as Fault Management (FM) and Performance Management (PM) events through an ONAP-compatible adapter. The entire stack runs locally with Docker Compose, and Prometheus also monitors the platform's own services.</p>
+<p style="margin:0"><strong>Keywords:</strong> 5G, fault prediction, RAN, gradient boosting, Prometheus, ELK, ONAP, FM/PM, observability.</p>
+</div>
+</section>
+
+<section>
+<h2>1. Problem Statement</h2>
+<p>In a 5G radio access network, cells (gNBs) degrade gradually: PRB utilisation climbs, latency rises, packet loss appears and cabinet temperature drifts long before an outage occurs. Reactive alarming only fires <em>after</em> service is hurt. This project predicts faults early, giving operators lead time to intervene, and publishes the predictions as Fault Management (FM) and Performance Management (PM) events that ONAP can consume.</p>
+<div class="grid">
+<div class="card stat"><b>4</b><span>input features per prediction</span></div>
+<div class="card stat"><b>6</b><span>services in the Docker Compose lab</span></div>
+<div class="card stat"><b>4</b><span>risk levels (stable → critical)</span></div>
+<div class="card stat"><b>2</b><span>ONAP event types (FM, PM)</span></div>
+</div>
+<figure>
+<svg viewBox="0 0 860 300" role="img" aria-label="5G cell site illustration">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3a6b"/><stop offset="1" stop-color="#7fb0ff" stop-opacity=".55"/></linearGradient></defs>
+<rect width="860" height="300" rx="14" fill="url(#sky)"/>
+<circle cx="740" cy="60" r="26" fill="#fff" opacity=".85"/>
+<path d="M0 250 Q200 215 430 240 T860 235 V300 H0Z" fill="#10213c"/>
+<g stroke="#e6edf7" stroke-width="3" fill="none"><path d="M430 250 L410 90 M430 250 L450 90 M414 130 L446 130 M418 170 L442 170 M422 210 L438 210 M414 130 L442 170 M446 130 L418 170 M418 170 L438 210 M442 170 L422 210"/></g>
+<g fill="#f5f8ff"><rect x="400" y="70" width="14" height="34" rx="3"/><rect x="446" y="70" width="14" height="34" rx="3"/><rect x="423" y="60" width="14" height="30" rx="3"/></g>
+<g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3">
+<path d="M480 78 q22 12 0 26" opacity=".9"/><path d="M494 68 q36 22 0 46" opacity=".65"/><path d="M508 58 q50 32 0 66" opacity=".4"/>
+<path d="M380 78 q-22 12 0 26" opacity=".9"/><path d="M366 68 q-36 22 0 46" opacity=".65"/><path d="M352 58 q-50 32 0 66" opacity=".4"/></g>
+<rect x="470" y="222" width="46" height="28" rx="3" fill="#dbe7fb"/><rect x="476" y="228" width="34" height="8" fill="#245ca8"/><text x="493" y="216" text-anchor="middle" font-size="11" fill="#fff" font-family="system-ui,sans-serif">Radio cabinet</text>
+<g font-family="system-ui,sans-serif" font-size="12" fill="#fff"><text x="90" y="80" font-weight="700" font-size="14">gNB (5G base station)</text><text x="90" y="100">Signals observed: PRB load, latency,</text><text x="90" y="116">packet loss, temperature</text>
+<text x="600" y="150" font-weight="700" font-size="14">User devices</text><text x="600" y="168">Degradation shows up in these signals</text><text x="600" y="184">before the cell fails</text></g>
+<g fill="#fff"><rect x="640" y="205" width="9" height="16" rx="2"/><rect x="668" y="210" width="9" height="16" rx="2"/><rect x="696" y="203" width="9" height="16" rx="2"/></g>
+</svg>
+<figcaption>Figure 1 – A 5G cell site: the radio cell whose signals the platform monitors (illustration)</figcaption>
+</figure>
+</section>
+
+<section>
+<h2>2. System Architecture</h2>
+<figure>
+<svg viewBox="0 0 860 400" role="img" aria-label="Architecture diagram">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
+<rect class="bx" x="20" y="30" width="170" height="62" rx="10"/><text class="t" x="105" y="58" text-anchor="middle" font-weight="600">Prometheus</text><text class="tm" x="105" y="76" text-anchor="middle">PRB, latency, loss, temp</text>
+<rect class="bx" x="20" y="150" width="170" height="62" rx="10"/><text class="t" x="105" y="178" text-anchor="middle" font-weight="600">Logstash → Elasticsearch</text><text class="tm" x="105" y="196" text-anchor="middle">logs on TCP :5000</text>
+<rect class="bx" x="20" y="270" width="170" height="62" rx="10"/><text class="t" x="105" y="298" text-anchor="middle" font-weight="600">Kibana</text><text class="tm" x="105" y="316" text-anchor="middle">log exploration :5601</text>
+<rect class="bx" x="270" y="90" width="190" height="90" rx="10" style="fill:var(--soft)"/><text class="t" x="365" y="122" text-anchor="middle" font-weight="600">scikit-learn API</text><text class="tm" x="365" y="141" text-anchor="middle">FastAPI · Gradient Boosting</text><text class="tm" x="365" y="158" text-anchor="middle">POST /predict · :8001</text>
+<rect class="bx" x="270" y="230" width="190" height="80" rx="10"/><text class="t" x="365" y="262" text-anchor="middle" font-weight="600">ONAP Adapter</text><text class="tm" x="365" y="281" text-anchor="middle">FM / PM events · :8081</text>
+<rect class="bx" x="550" y="140" width="190" height="90" rx="10" style="fill:var(--soft)"/><text class="t" x="645" y="172" text-anchor="middle" font-weight="600">Dashboard + tRPC API</text><text class="tm" x="645" y="191" text-anchor="middle">React · Express · :3000</text>
+<rect class="bx" x="550" y="290" width="190" height="62" rx="10"/><text class="t" x="645" y="318" text-anchor="middle" font-weight="600">ONAP (external)</text><text class="tm" x="645" y="336" text-anchor="middle">FM / PM NBI endpoints</text>
+<rect class="bx" x="550" y="30" width="190" height="62" rx="10"/><text class="t" x="645" y="58" text-anchor="middle" font-weight="600">Operator (NOC)</text><text class="tm" x="645" y="76" text-anchor="middle">browser</text>
+<path class="ln" d="M190 61 L270 120" marker-end="url(#a)"/>
+<path class="ln" d="M190 181 L270 150" marker-end="url(#a)"/>
+<path class="ln" d="M105 212 L105 270" marker-end="url(#a)"/>
+<path class="ln" d="M365 180 L365 230" marker-end="url(#a)"/>
+<path class="ln" d="M460 135 L550 175" marker-end="url(#a)"/>
+<path class="ln" d="M460 270 L550 320" marker-end="url(#a)"/>
+<path class="ln" d="M645 92 L645 140" marker-end="url(#a)"/>
+<path class="ln" stroke-dasharray="5 4" d="M550 200 L460 255" marker-end="url(#a)"/>
+<text class="tm" x="20" y="380">Solid: data flow · Dashed: sync request from dashboard. Prometheus also scrapes /metrics from the API and adapter.</text>
+</svg>
+<figcaption>Figure 2 – Logical architecture of the lab</figcaption>
+</figure>
+<p>Metrics and logs feed feature creation; the scikit-learn service scores each cell; results are shown in the dashboard and pushed as FM/PM events through the ONAP-compatible adapter. Prometheus scrapes the <code>/metrics</code> endpoints of the model API and the adapter so the platform monitors itself.</p>
+</section>
+
+<section>
+<h2>3. Technology Stack</h2>
+<div class="card scroll"><table>
+<tr><th>Layer</th><th>Technology</th></tr>
+<tr><td>Frontend</td><td>React, TypeScript, Vite, Tailwind, Radix/shadcn UI, Recharts, lucide-react</td></tr>
+<tr><td>Backend</td><td>Node.js, Express, tRPC, Zod validation, Drizzle ORM (MySQL user table)</td></tr>
+<tr><td>ML service</td><td>Python, FastAPI, scikit-learn <code>GradientBoostingClassifier</code>, prometheus-fastapi-instrumentator</td></tr>
+<tr><td>ONAP adapter</td><td>Python HTTP server, prometheus_client counter</td></tr>
+<tr><td>Observability</td><td>Prometheus v3.5.0, Elasticsearch / Logstash / Kibana 8.15.3</td></tr>
+<tr><td>Packaging</td><td>Docker Compose; Ubuntu 22.04+ (or WSL2) is the target OS</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>4. Components in Detail</h2>
+<h3>4.1 Dashboard ("NEXUS / 5G OPS")</h3>
+<p>A control-room style single page with navigation for Command center, Cell risk map, Observability, ONAP integration and Model registry. It shows fleet summary, per-cell risk, alerts, recent signals, integration status and model card, and offers buttons to run inference and sync ONAP FM/PM. If the external services are down it falls back to demo data so UI work can continue.</p>
+
+<figure>
+<svg viewBox="0 0 860 470" role="img" aria-label="Dashboard preview">
+<rect x="0" y="0" width="860" height="470" rx="12" fill="#f6f8fb"/>
+<rect x="0" y="0" width="860" height="46" rx="12" fill="#fff"/><rect x="16" y="9" width="28" height="28" rx="7" fill="#10213c"/>
+<text x="54" y="26" font-size="13" font-weight="700" fill="#152238" font-family="system-ui,sans-serif">NEXUS / 5G OPS</text>
+<rect x="690" y="12" width="150" height="22" rx="11" fill="#eef3fa"/><circle cx="704" cy="23" r="4" fill="#28774f"/><text x="714" y="27" font-size="11" fill="#53627a" font-family="system-ui,sans-serif">Fleet online 14 / 14</text>
+<rect x="0" y="46" width="150" height="424" fill="#10213c"/>
+<g font-size="12" fill="#c5d3ea" font-family="system-ui,sans-serif"><rect x="10" y="62" width="130" height="28" rx="6" fill="#245ca8"/><text x="22" y="80" fill="#fff">Command center</text><text x="22" y="112">Cell risk map</text><text x="22" y="140">Observability</text><text x="22" y="168">ONAP integration</text><text x="22" y="196">Model registry</text></g>
+<g font-family="system-ui,sans-serif">
+<rect x="166" y="60" width="160" height="70" rx="10" fill="#fff"/><text x="180" y="82" font-size="11" fill="#71819a">Sites watched</text><text x="180" y="114" font-size="26" font-weight="700" fill="#152238">14</text>
+<rect x="336" y="60" width="160" height="70" rx="10" fill="#fff"/><text x="350" y="82" font-size="11" fill="#71819a">High-risk cells</text><text x="350" y="114" font-size="26" font-weight="700" fill="#c93d2e">2</text>
+<rect x="506" y="60" width="160" height="70" rx="10" fill="#fff"/><text x="520" y="82" font-size="11" fill="#71819a">Availability</text><text x="520" y="114" font-size="26" font-weight="700" fill="#152238">99.94%</text>
+<rect x="676" y="60" width="168" height="70" rx="10" fill="#fff"/><text x="690" y="82" font-size="11" fill="#71819a">Signals / minute</text><text x="690" y="114" font-size="26" font-weight="700" fill="#152238">1,284</text>
+<rect x="166" y="144" width="400" height="300" rx="10" fill="#fff"/><text x="180" y="168" font-size="13" font-weight="700" fill="#152238">Fault risk · last 24h</text>
+<polyline fill="none" stroke="#a9b6c9" stroke-width="2" stroke-dasharray="5 4" points="186,340 240,340 294,342 348,339 402,337 456,336 510,334 546,330"/>
+<polyline fill="none" stroke="#c93d2e" stroke-width="3" points="186,338 240,333 294,343 348,322 402,330 456,296 510,304 546,262"/>
+<text x="180" y="430" font-size="10" fill="#71819a">00:00 ·········· 08:00 ·········· 16:00 ·········· 22:00</text>
+<rect x="580" y="144" width="264" height="300" rx="10" fill="#fff"/><text x="594" y="168" font-size="13" font-weight="700" fill="#152238">Cells at risk</text>
+<g font-size="12" fill="#152238"><text x="594" y="200">gNB-042 · North Loop</text><rect x="780" y="187" width="50" height="18" rx="9" fill="#c93d2e"/><text x="805" y="200" text-anchor="middle" fill="#fff" font-size="11">86</text>
+<text x="594" y="238">gNB-017 · Harbor Edge</text><rect x="780" y="225" width="50" height="18" rx="9" fill="#d9822b"/><text x="805" y="238" text-anchor="middle" fill="#fff" font-size="11">71</text>
+<text x="594" y="276">gNB-089 · Mesa Ridge</text><rect x="780" y="263" width="50" height="18" rx="9" fill="#b8940a"/><text x="805" y="276" text-anchor="middle" fill="#fff" font-size="11">48</text>
+<text x="594" y="314">gNB-063 · Cedar Park</text><rect x="780" y="301" width="50" height="18" rx="9" fill="#28774f"/><text x="805" y="314" text-anchor="middle" fill="#fff" font-size="11">19</text></g>
+<rect x="594" y="340" width="236" height="88" rx="8" fill="#ffebe8"/><text x="606" y="362" font-size="12" font-weight="700" fill="#c93d2e">AL-1042 · Cell degradation likely within 2h</text><text x="606" y="382" font-size="11" fill="#53627a">PRB utilization and RAN latency moved</text><text x="606" y="398" font-size="11" fill="#53627a">outside learned baseline.</text>
+</g>
+</svg>
+<figcaption>Figure 3 – Dashboard layout preview, redrawn from the project's demo data (not a live screenshot)</figcaption>
+</figure>
+
+<h3>4.2 Backend API (tRPC)</h3>
+<div class="card scroll"><table>
+<tr><th>Procedure</th><th>Purpose</th></tr>
+<tr><td><code>faultPrediction.overview</code></td><td>Returns summary, risk history, nodes, alerts, observability, integrations and model info</td></tr>
+<tr><td><code>faultPrediction.runInference</code></td><td>Runs a scoring pass over a 1–24 h window (default 2 h)</td></tr>
+<tr><td><code>faultPrediction.syncOnap</code></td><td>Publishes FM, PM or BOTH event sets</td></tr>
+<tr><td><code>auth.me</code> / <code>auth.logout</code></td><td>Session handling</td></tr>
+</table></div>
+
+<h3>4.3 scikit-learn prediction service</h3>
+<p><code>POST /predict</code> accepts four signals and returns a fault probability and a 0–100 risk score.</p>
+<div class="card scroll"><table>
+<tr><th>Feature</th><th>Range</th><th>Meaning</th></tr>
+<tr><td><code>prb_utilization</code></td><td>0 – 1</td><td>Share of physical resource blocks in use</td></tr>
+<tr><td><code>ran_latency_ms</code></td><td>≥ 0</td><td>Radio access network latency</td></tr>
+<tr><td><code>packet_loss_ratio</code></td><td>0 – 1</td><td>Fraction of packets lost</td></tr>
+<tr><td><code>temperature_c</code></td><td>−50 – 150</td><td>Cabinet / equipment temperature</td></tr>
+</table></div>
+<pre>POST /predict
+{ "prb_utilization": 0.88, "ran_latency_ms": 58,
+  "packet_loss_ratio": 0.14, "temperature_c": 68 }
+→ { "fault_probability": 0.9x, "risk_score": 9x.xx,
+    "model": "gradient-boosting", "latency_ms": 1.x }</pre>
+<p>The starter model is trained on six hand-made samples (three healthy, three faulty) with a fixed seed, so it is deterministic and runnable immediately.</p>
+
+<h3>4.4 ONAP-compatible adapter</h3>
+<p>Accepts POSTed FM and PM payloads on ONAP VES-style paths (<code>/events/unauthenticated.FaultManagement</code>, <code>/events/unauthenticated.PerformanceManagement</code>), logs them, increments a Prometheus counter and replies <code>202 Accepted</code>. Real ONAP endpoints are configured through <code>ONAP_FM_URL</code> and <code>ONAP_PM_URL</code>.</p>
+
+<h3>4.5 Infrastructure</h3>
+<p>Prometheus scrapes every 15 s. Logstash listens for JSON lines on TCP 5000 and writes to daily indices named <code>5g-fault-signals-YYYY.MM.dd</code> in Elasticsearch, viewable in Kibana.</p>
+</section>
+
+<section>
+<h2>5. Risk Model and Scoring</h2>
+<div class="card scroll"><table>
+<tr><th>Level</th><th>Risk score</th><th>Meaning</th></tr>
+<tr><td><span class="pill" style="background:#c93d2e">critical</span></td><td>80 – 100</td><td>Investigate immediately</td></tr>
+<tr><td><span class="pill" style="background:#d9822b">high</span></td><td>60 – 79</td><td>Likely degradation soon</td></tr>
+<tr><td><span class="pill" style="background:#b8940a">watch</span></td><td>35 – 59</td><td>Monitor closely</td></tr>
+<tr><td><span class="pill" style="background:#28774f">stable</span></td><td>0 – 34</td><td>Healthy</td></tr>
+</table></div>
+
+<figure>
+<svg viewBox="0 0 860 330" role="img" aria-label="Fleet risk over 24 hours">
+<g class="tm">
+<text x="40" y="45" text-anchor="end">80</text><text x="40" y="115" text-anchor="end">60</text><text x="40" y="185" text-anchor="end">40</text><text x="40" y="255" text-anchor="end">20</text></g>
+<g stroke="var(--line)"><line x1="50" y1="40" x2="830" y2="40"/><line x1="50" y1="110" x2="830" y2="110"/><line x1="50" y1="180" x2="830" y2="180"/><line x1="50" y1="250" x2="830" y2="250"/></g>
+<polyline fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="6 4" points="50,214 120,214 191,217 262,213 333,211 404,209 475,206 546,204 617,201 688,198 759,195 830,190" transform="translate(0,0)"/>
+<polyline fill="none" stroke="var(--red)" stroke-width="3" points="50,212 120,207 191,216 262,196 333,203 404,168 475,175 546,135 617,142 688,101 759,111 830,86" transform="translate(0,0)"/>
+<g class="tm" text-anchor="middle"><text x="50" y="275">00:00</text><text x="191" y="275">04:00</text><text x="333" y="275">08:00</text><text x="475" y="275">12:00</text><text x="617" y="275">16:00</text><text x="759" y="275">20:00</text><text x="830" y="275">22:00</text></g>
+<line x1="60" y1="305" x2="90" y2="305" stroke="var(--red)" stroke-width="3"/><text class="t" x="96" y="309">Fleet risk</text>
+<line x1="200" y1="305" x2="230" y2="305" stroke="var(--mute)" stroke-width="2" stroke-dasharray="6 4"/><text class="t" x="236" y="309">Learned baseline</text>
+</svg>
+<figcaption>Figure 4 – Fleet risk vs. learned baseline over 24 h (demo data from the dashboard). Risk rises from about 31 to 78 while the baseline drifts from 36 to 45.</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 860 240" role="img" aria-label="Risk by cell">
+<g class="t" font-weight="600">
+<text x="20" y="45">gNB-042 · North Loop</text><text x="20" y="100">gNB-017 · Harbor Edge</text><text x="20" y="155">gNB-089 · Mesa Ridge</text><text x="20" y="210">gNB-063 · Cedar Park</text></g>
+<g><rect x="230" y="28" width="560" height="22" rx="6" fill="var(--box)"/><rect x="230" y="28" width="482" height="22" rx="6" fill="#c93d2e"/><text class="t" x="800" y="45">86</text>
+<rect x="230" y="83" width="560" height="22" rx="6" fill="var(--box)"/><rect x="230" y="83" width="398" height="22" rx="6" fill="#d9822b"/><text class="t" x="800" y="100">71</text>
+<rect x="230" y="138" width="560" height="22" rx="6" fill="var(--box)"/><rect x="230" y="138" width="269" height="22" rx="6" fill="#b8940a"/><text class="t" x="800" y="155">48</text>
+<rect x="230" y="193" width="560" height="22" rx="6" fill="var(--box)"/><rect x="230" y="193" width="106" height="22" rx="6" fill="#28774f"/><text class="t" x="800" y="210">19</text></g>
+</svg>
+<figcaption>Figure 5 – Current risk score per monitored cell (demo data)</figcaption>
+</figure>
+<p>Model card shown in the dashboard: <strong>RAN fault-risk v0.3</strong>, gradient boosting, trained on 28 days / 4.2 M observations, precision 0.91, recall 0.87. These figures are demo values in the UI; the service in this repository ships only the small starter model.</p>
+</section>
+
+<section>
+<h2>6. How to Run</h2>
+<pre># Observability + model + ONAP adapter (Ubuntu 22.04+, Docker Compose)
+cd 5g-fault-prediction
+docker compose up --build
+
+# Dashboard
+pnpm install
+pnpm dev        # http://localhost:3000</pre>
+<div class="card scroll"><table>
+<tr><th>Service</th><th>URL</th></tr>
+<tr><td>Dashboard</td><td>http://localhost:3000</td></tr>
+<tr><td>Prometheus</td><td>http://localhost:9090</td></tr>
+<tr><td>Elasticsearch / Kibana</td><td>http://localhost:9200 · http://localhost:5601</td></tr>
+<tr><td>scikit-learn API (health, metrics)</td><td>http://localhost:8001/health · /metrics</td></tr>
+<tr><td>ONAP adapter (health, metrics)</td><td>http://localhost:8081/health · /metrics</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>7. Current Limitations and Future Work</h2>
+<ul>
+<li>Replace the six-row starter training set with labelled historical Prometheus and ELK features.</li>
+<li>Connect the dashboard's tRPC procedures to the live model API instead of built-in demo data.</li>
+<li>Point <code>ONAP_FM_URL</code> and <code>ONAP_PM_URL</code> at a real ONAP deployment.</li>
+<li>Add per-cell time-series features (rolling means, rates of change) and log-derived counters such as S1 retries.</li>
+<li>Persist predictions and alerts in the database and evaluate with precision, recall and lead-time metrics.</li>
+</ul>
+</section>
+
+<section>
+<h2>8. Conclusion</h2>
+<p>The 5G Fault Prediction Lab demonstrates an end-to-end pipeline: observe, featurise, predict, visualise and publish. Its modular services make it easy to swap in a production-grade model and real ONAP integration while keeping a runnable local lab for development and demonstration.</p>
+</section>
+</main>
+<footer>5G Fault Prediction Lab · Project document</footer>
+</body>
+</html>
